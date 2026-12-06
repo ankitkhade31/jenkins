@@ -1,0 +1,49 @@
+
+pipeline {
+
+    agent any
+
+    environment {
+        IMAGE_NAME = 'ghcr.io/ankitkhade31/login-app'
+        IMAGE_TAG = "${BUILD_NUMBER}"
+    }
+
+    stages {
+
+        stage('Checkout') {
+            steps {
+                git credentialsId: 'f87a34a8-0e09-45e7-b9cf-6dc68feac670',
+                    url: 'https://github.com/ankitkhade31/jenkins.git',
+                    branch: 'main'
+            }
+        }
+
+        stage('Build Docker') {
+            steps {
+                sh '''
+                    echo "Building Docker Image"
+                    docker build -t ${IMAGE_NAME}:${IMAGE_TAG} .
+                '''
+            }
+        }
+
+        stage('Push Docker Image to GitHub') {
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'github-credentials',
+                    usernameVariable: 'GITHUB_USER',
+                    passwordVariable: 'GITHUB_TOKEN'	
+                )]) {
+                    sh '''
+                        echo "$GITHUB_TOKEN" | docker login ghcr.io \
+                            -u "$GITHUB_USER" --password-stdin
+
+                        docker push ${IMAGE_NAME}:${IMAGE_TAG}
+
+                        docker logout ghcr.io
+                    '''
+                }
+            }
+        }
+    }
+}
